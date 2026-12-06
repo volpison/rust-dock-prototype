@@ -17,6 +17,8 @@ Run it with `cargo run -p rust-dock-winit`. The main window shows one coloured b
 
 The Properties panel has controls instead of a coloured block: a toggle, a button that puts everything back, a slider, two knobs and number displays, in the main window or in the panel's own window. To move the panel itself, press and drag the strip on top of it (the one with three bars); the controls never start a drag. The values stay when the panel moves between windows.
 
+The egui program's Properties panel has the same controls, made with egui's own widgets: a toggle button, a Reset button, a slider and two number fields you can drag (egui has no knob).
+
 To try the toolkit's controls alone, run `cargo run -p rust-dock-winit -- --controls`: a second window shows a toggle, a reset button, a slider, two knobs and three number displays. Drag the slider or a knob (up turns a knob up), hold Shift for fine changes, use the mouse wheel over one, and double-click a slider or knob to put it back to its start value.
 
 ## Good to know

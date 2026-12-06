@@ -25,6 +25,8 @@ pub struct DockApp {
     pressed_tab: Option<PanelId>,
     /// Whether the primary mouse button was down in the previous frame.
     was_down: bool,
+    /// The Properties panel's controls, kept when it moves between windows.
+    properties: panels::Properties,
 }
 
 impl DockApp {
@@ -35,6 +37,7 @@ impl DockApp {
             dock: DockState::new(ids),
             pressed_tab: None,
             was_down: false,
+            properties: panels::Properties::default(),
         }
     }
 
@@ -93,6 +96,7 @@ impl DockApp {
 
     /// Each detached panel is its own OS window (an egui immediate viewport).
     fn show_detached_windows(&mut self, ctx: &egui::Context) {
+        let properties = &mut self.properties;
         let mut to_redock: Vec<PanelId> = Vec::new();
         // Where the main window is on the screen (called from the main window's frame).
         let main_rect = ctx.input(|i| i.viewport().inner_rect);
@@ -139,7 +143,7 @@ impl DockApp {
                     to_redock.push(id);
                 }
                 ui.separator();
-                panels::show(id, ui);
+                panels::show(id, ui, properties);
                 // Closing the window puts the panel back in the main window.
                 if ui.input(|i| i.viewport().close_requested()) {
                     to_redock.push(id);
@@ -154,13 +158,14 @@ impl DockApp {
 }
 
 /// Tells egui_dock how to draw a panel, and collects "detach" requests.
-struct Viewer {
+struct Viewer<'a> {
+    properties: &'a mut panels::Properties,
     detach_requests: Vec<PanelId>,
     /// The tab the pointer is over this frame, if any.
     hovered_tab: Option<PanelId>,
 }
 
-impl TabViewer for Viewer {
+impl TabViewer for Viewer<'_> {
     type Tab = PanelId;
 
     fn id(&mut self, tab: &mut PanelId) -> egui::Id {
@@ -172,7 +177,7 @@ impl TabViewer for Viewer {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut PanelId) {
-        panels::show(*tab, ui);
+        panels::show(*tab, ui, self.properties);
     }
 
     fn on_tab_button(&mut self, tab: &mut PanelId, response: &egui::Response) {
@@ -201,6 +206,7 @@ impl TabViewer for Viewer {
 impl eframe::App for DockApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let mut viewer = Viewer {
+            properties: &mut self.properties,
             detach_requests: Vec::new(),
             hovered_tab: None,
         };
@@ -213,12 +219,18 @@ impl eframe::App for DockApp {
             DockArea::new(&mut self.dock).show_inside(ui, &mut viewer);
         }
 
-        for id in viewer.detach_requests {
+        // The viewer borrows the panel state: take what it found and let it go.
+        let Viewer {
+            detach_requests,
+            hovered_tab,
+            ..
+        } = viewer;
+        for id in detach_requests {
             self.detach(id, None);
         }
 
         let ctx = ui.ctx().clone();
-        self.handle_drag_out(&ctx, viewer.hovered_tab);
+        self.handle_drag_out(&ctx, hovered_tab);
         self.show_detached_windows(&ctx);
     }
 }
